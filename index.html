@@ -1,0 +1,183 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f8f7f3">
+<title>我的小帳本</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f7f3;color:#41483f;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif;padding:22px 16px 40px}
+header{margin:12px 0 22px}
+header small{color:#92988d;letter-spacing:2px}
+h1{font-size:27px;margin:7px 0}
+h2{font-size:17px;margin:0 0 15px}
+p{color:#92988d;font-size:13px}
+.card{background:white;border-radius:19px;padding:19px;margin-bottom:15px;box-shadow:0 2px 12px #343d3010}
+.balance{background:#eaf0e7}
+.balance small{color:#778674}
+.total{font-size:32px;font-weight:700;margin:9px 0 17px}
+.row{display:flex;justify-content:space-between;gap:10px}
+.metric{flex:1}
+.metric strong{display:block;margin-top:6px;font-size:17px}
+.green{color:#718c6d}.red{color:#bd8175}
+input,select{width:100%;padding:13px;border:1px solid #e2e5dd;border-radius:11px;background:#fff;color:#41483f;font-size:15px;margin:7px 0 13px}
+label{font-size:13px;color:#777f72}
+button{border:0;border-radius:11px;padding:13px 16px;background:#879b7e;color:white;font-size:15px;font-weight:600;cursor:pointer}
+button:active{opacity:.75}
+button.full{width:100%}
+.toggle{display:flex;gap:8px;margin-bottom:15px}
+.toggle button{flex:1;background:#edf0e9;color:#66735f}
+.toggle button.active{background:#879b7e;color:white}
+.entry{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #f0f0eb;gap:8px}
+.entry:last-child{border:0}
+.entry small{display:block;color:#9a9e95;margin-top:5px}
+.delete{background:#f7eeeb;color:#b77b70;padding:8px 10px;font-size:12px}
+.progress{height:10px;background:#edf0e9;border-radius:20px;overflow:hidden;margin:12px 0}
+.bar{height:100%;background:#91a68a;width:0%;transition:.2s}
+.empty{text-align:center;padding:18px;color:#a0a49b;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<small>MY LITTLE ACCOUNT BOOK</small>
+<h1>我的小帳本 ☁️</h1>
+<p>好好生活，也好好管理每一筆錢。</p>
+</header>
+
+<section class="card balance">
+<small>本月結餘</small>
+<div class="total" id="balance">$0</div>
+<div class="row">
+<div class="metric">
+<small>本月收入</small>
+<strong class="green" id="income">$0</strong>
+</div>
+<div class="metric">
+<small>本月支出</small>
+<strong class="red" id="expense">$0</strong>
+</div>
+</div>
+</section>
+
+<section class="card">
+<h2>✦ 新增一筆紀錄</h2>
+<div class="toggle">
+<button id="outBtn" class="active" onclick="setType('支出')">支出</button>
+<button id="inBtn" onclick="setType('收入')">收入</button>
+</div>
+<label>金額（NT$）</label>
+<input id="amount" type="number" min="1" placeholder="輸入金額">
+<label>消費分類</label>
+<select id="category">
+<option>餐飲</option><option>交通</option><option>購物</option>
+<option>生活用品</option><option>住宿</option><option>娛樂</option>
+<option>學習</option><option>醫療</option><option>薪水</option>
+<option>生活費</option><option>獎學金</option><option>其他</option>
+</select>
+<label>日期</label>
+<input id="date" type="date">
+<label>備註</label>
+<input id="note" placeholder="例如：午餐、生活費">
+<button class="full" onclick="addRecord()">＋ 新增紀錄</button>
+</section>
+
+<section class="card">
+<h2>♡ 存錢小目標</h2>
+<label>目標金額（NT$）</label>
+<input id="goal" type="number" min="1" placeholder="例如 10000">
+<label>目前已存金額（NT$）</label>
+<input id="saved" type="number" min="0" placeholder="例如 2000">
+<div class="row">
+<small>存錢進度</small><strong id="percent">0%</strong>
+</div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<p id="goalText">設定目標，慢慢累積。</p>
+</section>
+
+<section class="card">
+<h2>♡ 記帳歷史</h2>
+<label>搜尋紀錄</label>
+<input id="search" placeholder="搜尋分類或備註..." oninput="render()">
+<label>月份統計</label>
+<input id="month" type="month" onchange="render()">
+<div id="history"></div>
+</section>
+
+<footer class="empty">♡ 我的生活，我的小帳本 ♡</footer>
+
+<script>
+let records=JSON.parse(localStorage.getItem('littleBookRecords')||'[]');
+let type='支出';
+const $=id=>document.getElementById(id);
+const money=n=>'$'+Number(n).toLocaleString('zh-TW');
+const today=new Date();
+$('date').value=today.toLocaleDateString('sv-SE');
+$('month').value=today.toLocaleDateString('sv-SE').slice(0,7);
+$('goal').value=localStorage.getItem('littleBookGoal')||'10000';
+$('saved').value=localStorage.getItem('littleBookSaved')||'0';
+
+function setType(t){
+ type=t;
+ $('outBtn').classList.toggle('active',t==='支出');
+ $('inBtn').classList.toggle('active',t==='收入');
+}
+function addRecord(){
+ const amount=Number($('amount').value);
+ if(!amount||amount<=0){alert('請輸入正確的金額');return}
+ records.unshift({
+ id:Date.now(),type,amount,
+ category:$('category').value,
+ date:$('date').value,
+ note:$('note').value.trim()
+ });
+ localStorage.setItem('littleBookRecords',JSON.stringify(records));
+ $('amount').value='';
+ $('note').value='';
+ render();
+}
+function removeRecord(id){
+ if(!confirm('確定要刪除這筆紀錄嗎？'))return;
+ records=records.filter(r=>r.id!==id);
+ localStorage.setItem('littleBookRecords',JSON.stringify(records));
+ render();
+}
+function safe(s){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function updateGoal(){
+ let goal=Math.max(0,Number($('goal').value)||0);
+ let saved=Math.max(0,Number($('saved').value)||0);
+ localStorage.setItem('littleBookGoal',goal);
+ localStorage.setItem('littleBookSaved',saved);
+ let p=goal?Math.min(100,saved/goal*100):0;
+ $('percent').textContent=p.toFixed(0)+'%';
+ $('bar').style.width=p+'%';
+ $('goalText').textContent=goal?'已存 '+money(saved)+'，距離目標還有 '+money(Math.max(0,goal-saved)):'請設定存錢目標。';
+}
+function render(){
+ let month=$('month').value;
+ let list=records.filter(r=>r.date.startsWith(month));
+ let inc=list.filter(r=>r.type==='收入').reduce((s,r)=>s+r.amount,0);
+ let exp=list.filter(r=>r.type==='支出').reduce((s,r)=>s+r.amount,0);
+ $('balance').textContent=money(inc-exp);
+ $('income').textContent=money(inc);
+ $('expense').textContent=money(exp);
+ let query=$('search').value.toLowerCase();
+ let shown=records.filter(r=>(r.category+' '+r.note+' '+r.type).toLowerCase().includes(query));
+ $('history').innerHTML=shown.length?shown.map(r=>`
+ <div class="entry">
+ <div><strong>${safe(r.category)}</strong>
+ <small>${safe(r.date)} · ${safe(r.note||r.type)}</small></div>
+ <strong class="${r.type==='收入'?'green':'red'}">${r.type==='收入'?'+':'-'}${money(r.amount)}</strong>
+ <button class="delete" onclick="removeRecord(${r.id})">刪除</button>
+ </div>`).join(''):'<div class="empty">還沒有記帳紀錄 ☁️</div>';
+}
+$('goal').addEventListener('input',updateGoal);
+$('saved').addEventListener('input',updateGoal);
+updateGoal();
+render();
+</script>
+</body>
+</html>
